@@ -1,0 +1,2 @@
+story_id,prediction,rationale
+example_novel,1,Evidence tends to support backstory: mean_e=0.62 >= mean_c=0.28.
