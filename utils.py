@@ -41,15 +41,14 @@ def load_ingested_jsonl(ingestion_dir: str) -> Dict[str, str]:
 
 
 def sent_tokenize(text: str) -> List[str]:
-    try:
-        from nltk.tokenize import sent_tokenize as st
-        return st(text)
-    except Exception:
-        # Fallback simple splitter
-        return re.split(r'(?<=[.!?])\s+', text)
+    # Fast simple sentence splitter for large texts
+    # Split on sentence punctuation followed by whitespace
+    sentences = re.split(r'(?<=[.!?])\s+', text)
+    # Filter out empty strings and very short fragments
+    return [s.strip() for s in sentences if len(s.strip()) > 10]
 
 
-def semantic_chunks(text: str, story_id: str, target_tokens: int = 350, overlap_sentences: int = 2) -> List[Chunk]:
+def semantic_chunks(text: str, story_id: str, target_tokens: int = 500, overlap_sentences: int = 1) -> List[Chunk]:
     """Chunk into sentence windows with overlap; target ~350 tokens (~250-500 words).
     This avoids global summarization while preserving local coherence.
     """
@@ -95,7 +94,7 @@ def extract_claims(backstory: str) -> List[str]:
     lines = [l.strip() for l in re.split(r'[\n\.;]+', backstory) if l.strip()]
     # Filter very short lines
     claims = [l for l in lines if len(l.split()) >= 4]
-    return claims[:20]  # cap to avoid excessive calls
+    return claims[:10]  # Reduced from 20 to speed up
 
 
 def cosine_sim(a: np.ndarray, b: np.ndarray) -> float:

@@ -20,15 +20,22 @@ def run(novels_dir: str, backstories_csv: str, metadata_csv: str, out_csv: str, 
    
     story_texts: Dict[str, str] = load_ingested_jsonl(ingestion_dir)
 
-   
+    # Create mapping from book names to story IDs
+    book_name_to_id = {}
+    for sid in story_texts.keys():
+        book_name_to_id[sid.lower()] = sid
+
+# Step 3: Load backstories
     backstories: List[Tuple[str, str, str]] = []  # (story_id, character_name, backstory)
     with open(backstories_csv, "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            sid = row["story_id"]
-            cname = row.get("character_name", "")
-            bs = row["backstory"]
-            if sid in story_texts:
+            # Map book name to story ID
+            book_name = row["book_name"].strip()
+            sid = book_name_to_id.get(book_name.lower(), "")
+            cname = row.get("char", "")
+            bs = row["content"]
+            if sid and sid in story_texts:
                 backstories.append((sid, cname, bs))
 
     # 4) Build retrieval indices per story
@@ -49,7 +56,7 @@ def run(novels_dir: str, backstories_csv: str, metadata_csv: str, out_csv: str, 
         claim_scores: List[List[Dict[str, float]]] = []
         debug_items: List[Dict] = []
         for cl in claims:
-            passages = retriever.retrieve(indices[sid], cl, top_k=5)
+            passages = retriever.retrieve(indices[sid], cl, top_k=3)
             evidences = [p[0].text for p in passages]
             scores = nli.compare(cl, evidences)
             claim_scores.append(scores)

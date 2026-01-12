@@ -24,8 +24,8 @@ class NLIRater:
             self.openai_model = openai_model
             self.local_nli = None
         else:
-            # Use a strong NLI model; you can swap to a smaller one if needed
-            self.local_nli = pipeline("text-classification", model="roberta-large-mnli", return_all_scores=True)
+            # Use a smaller, faster NLI model
+            self.local_nli = pipeline("text-classification", model="facebook/bart-large-mnli", return_all_scores=True)
             self.client = None
 
     def score_pair(self, claim: str, evidence: str) -> Dict[str, float]:
@@ -57,7 +57,11 @@ class NLIRater:
                 # fallback to local
                 pass
         assert self.local_nli is not None
-        joined = f"{claim} </s></s> {evidence}"
+        # Truncate to avoid tensor dimension errors
+        max_length = 400  # Conservative limit for roberta-large
+        claim_trunc = claim[:max_length//2] if len(claim) > max_length//2 else claim
+        evidence_trunc = evidence[:max_length//2] if len(evidence) > max_length//2 else evidence
+        joined = f"{claim_trunc} </s></s> {evidence_trunc}"
         scores = self.local_nli(joined)[0]
         # Map labels to canonical keys
         out = {"entailment": 0.0, "contradiction": 0.0, "neutral": 0.0}
